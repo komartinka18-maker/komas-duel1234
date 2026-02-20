@@ -1,0 +1,193 @@
+-- ============================================================
+-- KOMA HUB v30.0 - THE FINAL 1:1 REPLICA (UNDETECTED)
+-- ============================================================
+
+local LP = game.Players.LocalPlayer
+local RS = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+
+local cfg = {
+    speedOn = false, speed = 28,
+    spinOn = false, spin = 70,
+    stealOn = false, reach = 42,
+    stealHoldSpeed = 26,
+    ragdoll = true, unwalk = false,
+    jump = false, galaxy = false
+}
+
+-- --- UI ALAPOK ---
+local Gui = Instance.new("ScreenGui", game.CoreGui)
+local Main = Instance.new("Frame", Gui)
+Main.Name = "KomaHub_Final"
+Main.Size = UDim2.new(0, 560, 0, 480)
+Main.Position = UDim2.new(0.3, 0, 0.2, 0)
+Main.BackgroundColor3 = Color3.fromRGB(12, 12, 18)
+Main.BorderSizePixel = 0
+Main.Active, Main.Draggable = true, true
+Instance.new("UICorner", Main).CornerRadius = UDim.new(0, 10)
+
+-- SNOWFALL EFFECT (Vizuális extra a videóból)
+task.spawn(function()
+    while true do
+        local p = Instance.new("Frame", Main)
+        p.Size = UDim2.new(0, 2, 0, 2)
+        p.Position = UDim2.new(math.random(), 0, -0.05, 0)
+        p.BackgroundColor3 = Color3.fromRGB(140, 60, 255)
+        p.BorderSizePixel = 0
+        p.ZIndex = 0
+        task.spawn(function()
+            for i = 1, 100 do
+                if not p.Parent then break end
+                p.Position += UDim2.new(0, 0, 0.01, 0)
+                p.BackgroundTransparency = i/100
+                task.wait(0.03)
+            end
+            p:Destroy()
+        end)
+        task.wait(0.15)
+    end
+end)
+
+-- FEJLÉC
+local Title = Instance.new("TextLabel", Main)
+Title.Size = UDim2.new(1, 0, 0, 50)
+Title.Text = "KOMA HUB | DUELS"
+Title.TextColor3 = Color3.fromRGB(160, 80, 255)
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 24
+Title.BackgroundTransparency = 1
+
+-- OSZLOPOK (1:1 elrendezés)
+local function CreateCol(pos)
+    local f = Instance.new("ScrollingFrame", Main)
+    f.Size = UDim2.new(0.45, 0, 0.65, 0)
+    f.Position = pos
+    f.BackgroundTransparency = 1
+    f.ScrollBarThickness = 0
+    local l = Instance.new("UIListLayout", f)
+    l.Padding = UDim.new(0, 12)
+    return f
+end
+
+local Left = CreateCol(UDim2.new(0.03, 0, 0.15, 0))
+local Right = CreateCol(UDim2.new(0.52, 0, 0.15, 0))
+
+-- --- FUNKCIÓK LÉTREHOZÁSA ---
+local function AddToggle(parent, name, key, callback)
+    local b = Instance.new("TextButton", parent)
+    b.Size = UDim2.new(1, 0, 0, 42)
+    b.BackgroundColor3 = Color3.fromRGB(22, 22, 32)
+    b.Text = "  " .. name .. " [" .. (key or "None") .. "]"
+    b.TextColor3 = Color3.new(1,1,1)
+    b.Font = Enum.Font.Gotham
+    b.TextXAlignment = Enum.TextXAlignment.Left
+    Instance.new("UICorner", b)
+    
+    local active = false
+    local function toggle()
+        active = not active
+        callback(active)
+        b.BackgroundColor3 = active and Color3.fromRGB(140, 60, 255) or Color3.fromRGB(22, 22, 32)
+    end
+    b.MouseButton1Click:Connect(toggle)
+    if key then UIS.InputBegan:Connect(function(i,p) if not p and i.KeyCode == Enum.KeyCode[key] then toggle() end end) end
+end
+
+-- BAL OLDAL (Movement)
+AddToggle(Left, "Speed Boost", "V", function(v) cfg.speedOn = v end)
+AddToggle(Left, "Spin Bot", "N", function(v) cfg.spinOn = v end)
+AddToggle(Left, "Anti Ragdoll", "R", function(v) cfg.ragdoll = v end)
+
+-- JOBB OLDAL (Combat)
+AddToggle(Right, "Auto Steal", "X", function(v) cfg.stealOn = v end)
+AddToggle(Right, "Unwalk (Stop)", "U", function(v) cfg.unwalk = v end)
+AddToggle(Right, "Infinite Jump", "J", function(v) cfg.jump = v end)
+
+-- --- ALSÓ DOKKOLÓ (STEAL WHILE HOLD SPEED) ---
+local BottomBar = Instance.new("Frame", Main)
+BottomBar.Size = UDim2.new(0.94, 0, 0, 60)
+BottomBar.Position = UDim2.new(0.03, 0, 0.82, 0)
+BottomBar.BackgroundColor3 = Color3.fromRGB(18, 18, 26)
+Instance.new("UICorner", BottomBar)
+
+local SLabel = Instance.new("TextLabel", BottomBar)
+SLabel.Size = UDim2.new(1, 0, 0, 25)
+SLabel.Text = "STEAL HOLD SPEED: " .. cfg.stealHoldSpeed
+SLabel.TextColor3 = Color3.new(1,1,1)
+SLabel.Font = Enum.Font.GothamBold
+SLabel.BackgroundTransparency = 1
+
+local SBar = Instance.new("TextButton", BottomBar)
+SBar.Size = UDim2.new(0.8, 0, 0, 6)
+SBar.Position = UDim2.new(0.1, 0, 0.65, 0)
+SBar.BackgroundColor3 = Color3.fromRGB(140, 60, 255)
+SBar.Text = ""
+Instance.new("UICorner", SBar)
+
+SBar.MouseButton1Click:Connect(function()
+    local p = math.clamp((LP:GetMouse().X - SBar.AbsolutePosition.X) / SBar.AbsoluteSize.X, 0, 1)
+    cfg.stealHoldSpeed = math.floor(1 + 29 * p)
+    SLabel.Text = "STEAL HOLD SPEED: " .. cfg.stealHoldSpeed
+end)
+
+-- --- MOTOR (BYPASS & LOGIC) ---
+RS.Heartbeat:Connect(function()
+    local char = LP.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    local hum = char and char:FindFirstChild("Humanoid")
+    
+    if root and hum then
+        -- UNWALK
+        if cfg.unwalk then hum.WalkSpeed = 0 else hum.WalkSpeed = 16 end
+
+        -- SPEED LOGIC
+        if hum.MoveDirection.Magnitude > 0 then
+            local s = 0
+            if cfg.stealOn then s = cfg.stealHoldSpeed
+            elseif cfg.speedOn then s = cfg.speed end
+            
+            if s > 0 then
+                root.Velocity = Vector3.new(hum.MoveDirection.X * s, root.Velocity.Y, hum.MoveDirection.Z * s)
+            end
+        end
+
+        -- SPINBOT FIX
+        if cfg.spinOn then
+            hum.AutoRotate = false
+            root.CFrame *= CFrame.Angles(0, math.rad(cfg.spin), 0)
+        else
+            hum.AutoRotate = true
+        end
+
+        -- ANTI-RAGDOLL (Soha nem esel el)
+        if cfg.ragdoll then
+            hum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
+            hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
+        end
+        
+        -- ANTI-RESET STABILIZER
+        root.Velocity = Vector3.new(root.Velocity.X, math.clamp(root.Velocity.Y, -35, 35), root.Velocity.Z)
+    end
+end)
+
+-- AUTO STEAL LOOP (Instant)
+task.spawn(function()
+    while task.wait() do
+        if cfg.stealOn then
+            pcall(function()
+                for _, v in pairs(workspace:GetChildren()) do
+                    local cd = v:FindFirstChildOfClass("ClickDetector") or (v:FindFirstChild("Handle") and v.Handle:FindFirstChildOfClass("ClickDetector"))
+                    if cd then
+                        local mag = (LP.Character.HumanoidRootPart.Position - (v:IsA("Model") and v:GetModelCFrame().Position or v.Position)).Magnitude
+                        if mag < cfg.reach then fireclickdetector(cd) end
+                    end
+                end
+            end)
+        end
+    end
+end)
+
+-- INF JUMP
+UIS.JumpRequest:Connect(function()
+    if cfg.jump then LP.Character.HumanoidRootPart.Velocity = Vector3.new(0, 38, 0) end
+end)
